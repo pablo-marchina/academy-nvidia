@@ -68,6 +68,13 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      - name: Initialize ephemeral internal proxy key
+        shell: bash
+        run: |
+          key="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$key"
+          printf 'INTERNAL_PROXY_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+
       - name: Install runtime dependencies
         run: |
           python -m pip install --upgrade pip
