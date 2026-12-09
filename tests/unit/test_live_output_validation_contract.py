@@ -3,7 +3,9 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from scripts.validate_live_outputs import _validation_exit_code
+import pytest
+
+from scripts.validate_live_outputs import _validation_exit_code, validation_client_headers
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -20,3 +22,16 @@ def test_live_validation_fails_when_any_sample_does_not_pass() -> None:
     assert _validation_exit_code([{"passed": True}, {"passed": False}]) == 1
     assert _validation_exit_code([{"passed": True}, {"passed": True}]) == 0
     assert _validation_exit_code([]) == 1
+
+
+def test_live_product_validation_uses_configured_proxy_key(monkeypatch) -> None:
+    monkeypatch.setenv("APP_MODE", "product")
+    monkeypatch.setenv("INTERNAL_PROXY_KEY", "x" * 32)
+    assert validation_client_headers() == {"x-internal-proxy-key": "x" * 32}
+
+
+def test_live_product_validation_requires_proxy_key(monkeypatch) -> None:
+    monkeypatch.setenv("APP_MODE", "product")
+    monkeypatch.delenv("INTERNAL_PROXY_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="configured internal proxy key"):
+        validation_client_headers()

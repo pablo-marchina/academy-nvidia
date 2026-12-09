@@ -341,13 +341,21 @@ def _validation_exit_code(results: list[dict[str, Any]]) -> int:
     """Return success only when every sampled company passes all checks."""
     return 0 if results and all(bool(item.get("passed")) for item in results) else 1
 
+def validation_client_headers() -> dict[str, str]:
+    """Use the configured CI proxy credential only for in-process API requests."""
+    key = os.environ.get("INTERNAL_PROXY_KEY", "")
+    if os.environ.get("APP_MODE", "").casefold() == "product" and len(key) < 32:
+        raise RuntimeError("Live product validation requires a configured internal proxy key")
+    return {"x-internal-proxy-key": key} if key else {}
+
+
 def main() -> int:
     database_url = os.environ.get("PRODUCT_DB_URL", "postgresql+psycopg://postgres:postgres@localhost:5432/startup_radar")
     configure_product_database(database_url, create_schema=False)
     generated_at = datetime.now(UTC).isoformat()
     results: list[dict[str, Any]] = []
     try:
-        with TestClient(app) as client:
+        with TestClient(app, headers=validation_client_headers()) as client:
             readiness = client.get("/product/readiness")
             readiness_payload = readiness.json() if readiness.headers.get("content-type", "").startswith("application/json") else {"raw": readiness.text}
             for case in CASES:

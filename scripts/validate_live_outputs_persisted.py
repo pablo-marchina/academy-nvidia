@@ -131,7 +131,7 @@ def _enrich_report() -> int:
     )
     base.configure_product_database(database_url, create_schema=False)
     try:
-        with TestClient(base.app) as client:
+        with TestClient(base.app, headers=base.validation_client_headers()) as client:
             for company in report.get("companies", []):
                 workflow_id = company.get("workflow_id")
                 if not workflow_id:
