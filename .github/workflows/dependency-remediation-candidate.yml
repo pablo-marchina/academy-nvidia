@@ -22,7 +22,8 @@ jobs:
       - name: Resolve explicitly reviewed dependency updates
         working-directory: frontend
         run: |
-          npm install --package-lock-only --ignore-scripts --save-dev --save-exact vite@8.4.2 postcss@8.5.34
+          npm pkg set dependencies.vite=8.4.2 devDependencies.postcss=8.5.34
+          npm install --package-lock-only --ignore-scripts --no-audit
           npm audit fix --package-lock-only --ignore-scripts
       - name: Audit and validate candidate
         working-directory: frontend
