@@ -1,3 +1,15 @@
+# NVIDIA Startup AI Radar
+
+Startup intelligence case developed in the Inteli Academy context, designed to turn public startup information into evidence-grounded qualification and recommendation workflows.
+
+**Technical focus:** data extraction, entity deduplication, quantitative scoring, information retrieval (BM25/RAG/GraphRAG), workflow orchestration and decision support.
+
+**Architecture:** React/Vite, FastAPI, LangGraph and PostgreSQL are described in the project documentation. The architecture is not a claim that every component is deployed or independently validated.
+
+*Read the original architectural specification and project details below. Institutional context and contributor credit are preserved.*
+
+---
+
 # 01 — Arquitetura Geral
 
 ## Responsabilidade deste documento
