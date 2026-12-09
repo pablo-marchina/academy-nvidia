@@ -1,0 +1,43 @@
+name: Promote validated dependency candidate once
+on:
+  push:
+    branches: [docs/recruitment-portfolio-v1]
+    paths:
+      - '.github/workflows/promote-validated-candidate-once.yml'
+permissions: {}
+jobs:
+  promote:
+    if: github.repository == 'pablo-marchina/academy-nvidia' && github.ref == 'refs/heads/docs/recruitment-portfolio-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-remediation-candidate
+          run-id: '48431181805'
+          repository: pablo-marchina/academy-nvidia
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/validated-candidate
+      - name: Verify exact approved artifact and promote only dependency manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/validated-candidate"
+          printf '%s\n' '4dd6b902c8afcefa872b0dee17810e148e09956e84748c92caaefcd6ef521c67  package.json' '3698d43e9d83c2f4a1cba78af63159efce2498179b3c87aa3287a34ec1a41f1c  package-lock.json' | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          cp "$RUNNER_TEMP/validated-candidate/package.json" frontend/package.json
+          cp "$RUNNER_TEMP/validated-candidate/package-lock.json" frontend/package-lock.json
+          git add -- frontend/package.json frontend/package-lock.json
+          test "$(git diff --cached --name-only | sort | paste -sd ' ' -)" = 'frontend/package-lock.json frontend/package.json'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'fix(deps): promote audited and built frontend dependency candidate'
+          git push origin HEAD:refs/heads/docs/recruitment-portfolio-v1
