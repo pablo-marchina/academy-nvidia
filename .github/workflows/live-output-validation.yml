@@ -36,10 +36,10 @@ jobs:
       RAG_REQUIRED_FOR_PRODUCT: "true"
       RAG_VECTOR_BACKEND: qdrant
       RAG_RETRIEVAL_MODE: hybrid_with_rerank
-      RAG_EMBEDDING_MODEL: sentence-transformers/all-MiniLM-L6-v2
+      RAG_EMBEDDING_MODEL: BAAI/bge-m3
       QDRANT_URL: http://localhost:6333
       QDRANT_COLLECTION: nvidia_corpus_live_validation
-      QDRANT_VECTOR_SIZE: "384"
+      QDRANT_VECTOR_SIZE: "1024"
       QDRANT_MIN_POINTS: "10"
       BM25_ENABLED: "true"
       GRAPHRAG_ENABLED: "true"
