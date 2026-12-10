@@ -1,3 +1,30 @@
+# NVIDIA Startup AI Radar
+
+Startup intelligence case developed in the Inteli Academy context, designed to turn public startup information into evidence-grounded qualification and recommendation workflows.
+
+**Technical focus:** data extraction, entity deduplication, quantitative scoring, information retrieval (BM25/RAG/GraphRAG), workflow orchestration and decision support.
+
+**Architecture:** React/Vite, FastAPI, LangGraph and PostgreSQL are described in the project documentation. The architecture is not a claim that every component is deployed or independently validated.
+
+*Read the original architectural specification and project details below. Institutional context and contributor credit are preserved.*
+
+## Evidence and architecture
+
+```mermaid
+flowchart LR
+ A[Public startup evidence] --> B[Extraction and scoring]
+ B --> C[Gap diagnosis]
+ C --> D[Governed hybrid retrieval]
+ D --> E[Recommendation and decision ledger]
+```
+
+The documented product uses a durable workflow queue and separates collection, classification, scoring, retrieval and recommendation. The live validator must follow terminal persisted outcomes; a queued response is not a successful evaluation. The configured corpus and embedding model must agree in vector dimensions. The full product gates remain authoritative, including evidence provenance and freshness.
+
+[Technical case study](https://pablo-marchina.github.io/case-studies.html#nvidia). Read the original architecture below for components and limitations.
+
+
+---
+
 # 01 — Arquitetura Geral
 
 ## Responsabilidade deste documento

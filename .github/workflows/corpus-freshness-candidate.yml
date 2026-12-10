@@ -1,0 +1,35 @@
+name: Corpus freshness evidence candidate
+on:
+  push:
+    branches: [docs/recruitment-portfolio-v1]
+    paths: ['.github/workflows/corpus-freshness-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/docs/recruitment-portfolio-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install httpx==0.28.1 PyYAML==6.0.2
+      - name: Verify official source reachability and local content hashes
+        run: |
+          python scripts/refresh_nvidia_corpus_metadata.py --report-path /tmp/corpus-refresh-report.json
+          python scripts/audit_nvidia_corpus_freshness.py --fail-on-stale --fail-on-expired
+          git diff --name-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corpus-freshness-candidate
+          path: |
+            data/nvidia_corpus/sources.yaml
+            /tmp/corpus-refresh-report.json
+          if-no-files-found: warn
+          retention-days: 7

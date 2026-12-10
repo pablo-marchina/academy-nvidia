@@ -60,23 +60,21 @@ class _PersistedWorkflowClient:
         self._client = client
 
     def post(self, path: str, *args: Any, **kwargs: Any) -> Any:
-        response = self._client.post(path, *args, **kwargs)
-        if path != "/workflows/product-runs" or response.status_code != 201:
+        return self._client.post(path, *args, **kwargs)
+
+    def get(self, path: str, *args: Any, **kwargs: Any) -> Any:
+        response = self._client.get(path, *args, **kwargs)
+        if not path.startswith("/workflows/product-runs/") or path.count("/") != 3 or response.status_code != 200:
             return response
-        workflow_id = response.json().get("id")
-        if not workflow_id:
+        payload = response.json()
+        if payload.get("status") in {"queued", "running", "pending"}:
             return response
-        persisted = self._client.get(f"/workflows/product-runs/{workflow_id}")
-        snapshots = self._client.get(f"/workflows/product-runs/{workflow_id}/node-snapshots")
-        if persisted.status_code != 200 or snapshots.status_code != 200:
-            return response
-        payload = persisted.json()
+        snapshots = self._client.get(f"{path}/node-snapshots")
+        if snapshots.status_code != 200:
+            return snapshots
         payload["node_snapshots"] = snapshots.json()
         payload["state"] = _reconstruct_state(payload, payload["node_snapshots"])
         return _PersistedResponseProxy(response, payload)
-
-    def get(self, path: str, *args: Any, **kwargs: Any) -> Any:
-        return self._client.get(path, *args, **kwargs)
 
 
 _BASE_RUN_CASE = base._run_case
@@ -131,7 +129,7 @@ def _enrich_report() -> int:
     )
     base.configure_product_database(database_url, create_schema=False)
     try:
-        with TestClient(base.app) as client:
+        with TestClient(base.app, headers=base.validation_client_headers()) as client:
             for company in report.get("companies", []):
                 workflow_id = company.get("workflow_id")
                 if not workflow_id:

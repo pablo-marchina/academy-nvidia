@@ -36,10 +36,10 @@ jobs:
       RAG_REQUIRED_FOR_PRODUCT: "true"
       RAG_VECTOR_BACKEND: qdrant
       RAG_RETRIEVAL_MODE: hybrid_with_rerank
-      RAG_EMBEDDING_MODEL: sentence-transformers/all-MiniLM-L6-v2
+      RAG_EMBEDDING_MODEL: BAAI/bge-m3
       QDRANT_URL: http://localhost:6333
       QDRANT_COLLECTION: nvidia_corpus_live_validation
-      QDRANT_VECTOR_SIZE: "384"
+      QDRANT_VECTOR_SIZE: "1024"
       QDRANT_MIN_POINTS: "10"
       BM25_ENABLED: "true"
       GRAPHRAG_ENABLED: "true"
@@ -68,6 +68,13 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      - name: Initialize ephemeral internal proxy key
+        shell: bash
+        run: |
+          key="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$key"
+          printf 'INTERNAL_PROXY_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+
       - name: Install runtime dependencies
         run: |
           python -m pip install --upgrade pip
@@ -85,7 +92,11 @@ jobs:
             --report-path final_case_evidence/live_corpus_ingestion.json
 
       - name: Execute live public-evidence company validation
-        run: python scripts/validate_live_outputs_persisted.py
+        run: |
+          python -m src.orchestration.worker > final_case_evidence/live_worker.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          python scripts/validate_live_outputs_persisted.py
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -123,6 +134,7 @@ jobs:
           path: |
             final_case_evidence/live_output_validation_report.json
             final_case_evidence/live_corpus_ingestion.json
+            final_case_evidence/live_worker.log
             final_case_evidence/live_api.log
             final_case_evidence/live_frontend.log
             frontend/playwright-report
