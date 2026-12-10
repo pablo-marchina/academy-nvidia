@@ -92,7 +92,11 @@ jobs:
             --report-path final_case_evidence/live_corpus_ingestion.json
 
       - name: Execute live public-evidence company validation
-        run: python scripts/validate_live_outputs_persisted.py
+        run: |
+          python -m src.orchestration.worker > final_case_evidence/live_worker.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          python scripts/validate_live_outputs_persisted.py
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -130,6 +134,7 @@ jobs:
           path: |
             final_case_evidence/live_output_validation_report.json
             final_case_evidence/live_corpus_ingestion.json
+            final_case_evidence/live_worker.log
             final_case_evidence/live_api.log
             final_case_evidence/live_frontend.log
             frontend/playwright-report

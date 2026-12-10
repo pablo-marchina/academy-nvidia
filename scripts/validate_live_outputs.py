@@ -193,6 +193,21 @@ def _source_domains(state: dict[str, Any]) -> list[str]:
     return domains
 
 
+def wait_for_workflow(client: Any, workflow_id: str, *, timeout: float = 300.0, interval: float = 2.0) -> Any:
+    """Observe the durable worker through its public polling contract."""
+    deadline = time.monotonic() + timeout
+    while True:
+        response = client.get(f"/workflows/product-runs/{workflow_id}")
+        if response.status_code != 200:
+            return response
+        if response.json().get("status") not in {"queued", "running", "pending"}:
+            return response
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Workflow did not finish within the live validation deadline")
+        time.sleep(min(interval, remaining))
+
+
 def _run_case(client: TestClient, case: dict[str, Any]) -> dict[str, Any]:
     source_results = [_fetch_source(source) for source in case["sources"]]
     verified = [item for item in source_results if item["status"] in {"verified", "fetched_without_anchor_match"} and item["text"]]
@@ -217,14 +232,25 @@ def _run_case(client: TestClient, case: dict[str, Any]) -> dict[str, Any]:
 
     started = time.perf_counter()
     workflow_response = client.post("/workflows/product-runs", json={"startup_id": startup["id"], "use_rag": True})
-    elapsed = time.perf_counter() - started
     result["workflow_http_status"] = workflow_response.status_code
-    result["end_to_end_seconds"] = round(elapsed, 3)
-    if workflow_response.status_code != 201:
+    if workflow_response.status_code not in {201, 202}:
         result.update({"status": "workflow_request_failed", "error": workflow_response.text[:2000], "passed": False})
         return result
-
-    workflow = workflow_response.json()
+    workflow_id = workflow_response.json().get("id")
+    if not workflow_id:
+        result.update({"status": "missing_workflow_id", "passed": False})
+        return result
+    result["workflow_id"] = workflow_id
+    try:
+        persisted = wait_for_workflow(client, workflow_id)
+    except TimeoutError:
+        result.update({"status": "workflow_timeout", "passed": False})
+        return result
+    result["end_to_end_seconds"] = round(time.perf_counter() - started, 3)
+    if persisted.status_code != 200:
+        result.update({"status": "workflow_poll_failed", "passed": False})
+        return result
+    workflow = persisted.json()
     state = workflow.get("state") or {}
     classification = (state.get("classification_result") or {}).get("classification")
     technologies = _technology_names(state)
